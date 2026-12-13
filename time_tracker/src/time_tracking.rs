@@ -230,6 +230,7 @@ fn check_processes<T: Restable + Send + 'static>(
 pub async fn add_process<T: Restable + Clone>(
     process: &str,
     path: &str,
+    product_name: Option<&str>,
     client: &Arc<RwLock<T>>,
 ) -> Result<(), Box<dyn Error>> {
     let client_clone = client.read().unwrap().clone();
@@ -244,11 +245,10 @@ pub async fn add_process<T: Restable + Clone>(
         )));
     }
 
-    let product_name = if let Some(p_name) = ver_query_value(path) {
-        p_name
-    } else {
-        process.to_owned()
-    };
+    let product_name = product_name
+        .map(str::to_owned)
+        .or_else(|| ver_query_value(path))
+        .unwrap_or_else(|| process.to_owned());
 
     let client_clone = client.read().unwrap().clone();
     client_clone.put_data(process, &product_name).await?;

@@ -45,7 +45,7 @@ where
                     (Some(p), Some(path)) => {
                         // Handle the async function using our runtime
                         let result = rt_handle.block_on(async {
-                            add_process(p, path, &add_ref).await
+                            add_process(p, path, None, &add_ref).await
                         });
 
                         if result.is_ok() {

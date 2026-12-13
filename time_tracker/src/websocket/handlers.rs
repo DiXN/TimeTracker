@@ -12,6 +12,7 @@ use crate::restable::Restable;
 use crate::structs::{
     App, AppStatistics, Checkpoint, SessionCount, Timeline, WebSocketCommand, WebSocketMessage,
 };
+use crate::native::running_processes;
 use crate::time_tracking::{add_process, delete_process, set_paused};
 
 type HandlerResult = Result<String, Box<dyn std::error::Error>>;
@@ -82,6 +83,7 @@ impl MessageHandler {
                 Self::handle_get_tracking_status(state, &payload)
             }
             WebSocketCommand::TrackingCommand(payload) => Self::handle_tracking_command(&payload),
+            WebSocketCommand::GetRunningProcesses(_) => Self::handle_get_running_processes(),
             WebSocketCommand::GetSessionCounts(payload) => {
                 Self::handle_get_session_counts(state, &payload).await
             }
@@ -336,8 +338,12 @@ impl MessageHandler {
         let params = Self::parse_payload(payload)?;
         let process_name = Self::extract_string_param(&params, "process_name")?;
         let path = Self::extract_string_param(&params, "path")?;
+        let product_name = params
+            .get("product_name")
+            .and_then(JsonValue::as_str)
+            .filter(|s| !s.trim().is_empty());
 
-        add_process(&process_name, &path, &client_arc)
+        add_process(&process_name, &path, product_name, &client_arc)
             .await
             .map_err(|e| anyhow!("Failed to add process '{}': {}", process_name, e))?;
 
@@ -401,6 +407,15 @@ impl MessageHandler {
             .to_json()
             .context("Failed to serialize response")
             .map_err(Into::into)
+    }
+
+    fn handle_get_running_processes() -> HandlerResult {
+        WebSocketMessage::RunningProcesses(
+            serde_json::json!({ "processes": running_processes() }).to_string(),
+        )
+        .to_json()
+        .context("Failed to serialize response")
+        .map_err(Into::into)
     }
 
     async fn handle_get_checkpoints<T>(

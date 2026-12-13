@@ -137,6 +137,8 @@ pub enum WebSocketMessage {
     Statistics(String),
     #[serde(rename = "checkpoint_stats")]
     CheckpointStats(String),
+    #[serde(rename = "running_processes")]
+    RunningProcesses(String),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -156,6 +158,8 @@ pub enum WebSocketCommand {
     GetTrackingStatus(String),
     #[serde(rename = "tracking_command")]
     TrackingCommand(String),
+    #[serde(rename = "get_running_processes")]
+    GetRunningProcesses(String),
     #[serde(rename = "get_statistics")]
     GetStatistics(String),
     #[serde(rename = "get_session_counts")]

@@ -114,7 +114,7 @@ where
 {
     if let Some(args::SubCommand::Add(add_args)) = subcommand {
         let client_arc = Arc::new(RwLock::new(client));
-        time_tracking::add_process(&add_args.process_name, &add_args.path, &client_arc).await?;
+        time_tracking::add_process(&add_args.process_name, &add_args.path, None, &client_arc).await?;
         return Ok(());
     }
 

@@ -45,7 +45,7 @@ where
                 if let (Some(path), Some(file_name)) = get_foreground_meta() {
                     // Handle the async function using our runtime
                     let result = rt_handle.block_on(async {
-                        add_process(&file_name, &path, &client_arc).await
+                        add_process(&file_name, &path, None, &client_arc).await
                     });
 
                     if let Err(e) = result {

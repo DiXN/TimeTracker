@@ -9,7 +9,7 @@ use crate::windows::{
 };
 
 #[cfg(not(windows))]
-use crate::linux::ux_are_processes_running;
+use crate::linux::{ux_are_processes_running, ux_running_processes};
 use crate::linux::ux_get_foreground_meta;
 
 #[macro_export]
@@ -49,6 +49,16 @@ pub fn are_processes_running<'a>(
     process_aliases: Option<&HashMap<String, Vec<String>>>,
 ) -> Result<HashMap<&'a String, bool>, Error> {
     ux_are_processes_running(processes, process_aliases)
+}
+
+#[cfg(not(windows))]
+pub fn running_processes() -> Vec<serde_json::Value> {
+    ux_running_processes()
+}
+
+#[cfg(windows)]
+pub fn running_processes() -> Vec<serde_json::Value> {
+    Vec::new()
 }
 
 #[cfg(windows)]

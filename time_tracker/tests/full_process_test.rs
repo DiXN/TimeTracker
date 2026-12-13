@@ -54,6 +54,7 @@ mod tests {
         let add_result = rt.block_on(time_tracker::time_tracking::add_process(
             "sleep",
             "/bin/sleep",
+            None,
             &client,
         ));
         match &add_result {
@@ -187,6 +188,7 @@ mod tests {
         let add_result = rt.block_on(time_tracker::time_tracking::add_process(
             "test_app",
             "/path/to/test_app",
+            None,
             &client,
         ));
         assert!(add_result.is_ok());
@@ -204,6 +206,7 @@ mod tests {
         let add_result2 = rt.block_on(time_tracker::time_tracking::add_process(
             "test_app",
             "/path/to/test_app",
+            None,
             &client,
         ));
         assert!(add_result2.is_err());

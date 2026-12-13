@@ -137,6 +137,23 @@ pub fn ux_are_processes_running<'a>(
     Ok(map)
 }
 
+pub fn ux_running_processes() -> Vec<serde_json::Value> {
+    let mut sys = System::new_all();
+    sys.refresh_all();
+
+    sys.processes()
+        .iter()
+        .filter(|(_, p)| p.thread_kind().is_none() && p.status() != ProcessStatus::Zombie)
+        .map(|(pid, p)| {
+            serde_json::json!({
+                "pid": pid.as_u32(),
+                "name": p.name().to_string_lossy(),
+                "path": p.exe().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default(),
+            })
+        })
+        .collect()
+}
+
 pub fn ux_get_foreground_meta() -> (Option<String>, Option<String>) {
     if is_x11_session() {
         match get_active_window_x11() {
