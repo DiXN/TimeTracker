@@ -1,0 +1,15 @@
+[Unit]
+Description=Time Tracker
+After=network-online.target graphical-session.target
+Wants=network-online.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.config/time_tracker
+ExecStart=%h/.local/bin/time_tracker
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target
