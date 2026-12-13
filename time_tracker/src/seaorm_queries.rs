@@ -22,6 +22,8 @@ pub async fn create_checkpoint(
     client: &SeaORMClient,
     name: &str,
     description: Option<&str>,
+    valid_from: Option<chrono::NaiveDateTime>,
+    color: Option<&str>,
     app_id: i32,
 ) -> Result<Value, Box<dyn Error>> {
     // Create the active model
@@ -31,8 +33,8 @@ pub async fn create_checkpoint(
         name: ActiveValue::Set(name.to_owned()),
         description: ActiveValue::Set(description.map(|s| s.to_owned())),
         created_at: ActiveValue::Set(Some(now)),
-        valid_from: ActiveValue::Set(Some(now)),
-        color: ActiveValue::Set(Some("#2196F3".to_owned())),
+        valid_from: ActiveValue::Set(Some(valid_from.unwrap_or(now))),
+        color: ActiveValue::Set(Some(color.unwrap_or("#2196F3").to_owned())),
         app_id: ActiveValue::Set(app_id),
         is_active: ActiveValue::Set(Some(false)),
         duration: ActiveValue::Set(None),

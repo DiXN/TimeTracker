@@ -30,6 +30,8 @@ pub trait Restable {
         &self,
         name: &str,
         description: Option<&str>,
+        valid_from: Option<chrono::NaiveDateTime>,
+        color: Option<&str>,
         app_id: i32,
     ) -> Result<Value, Box<dyn Error>>;
     async fn set_checkpoint_active(

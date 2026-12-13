@@ -450,13 +450,22 @@ impl MessageHandler {
         let params = Self::parse_payload(payload)?;
         let name = Self::extract_string_param(&params, "name")?;
         let description = params.get("description").and_then(JsonValue::as_str).map(|s| s.to_owned());
+        let valid_from = params
+            .get("valid_from")
+            .and_then(JsonValue::as_str)
+            .and_then(|s| {
+                s.parse::<chrono::NaiveDateTime>()
+                    .or_else(|_| s.parse::<chrono::NaiveDate>().map(|d| d.and_hms_opt(0, 0, 0).unwrap_or_default()))
+                    .ok()
+            });
+        let color = params.get("color").and_then(JsonValue::as_str).map(|s| s.to_owned());
         let app_id = Self::extract_i32_param(&params, "app_id")?;
 
         let name_clone = name.clone();
         Self::call_db_method(
             Arc::clone(&client_arc),
             |c| async move {
-                c.create_checkpoint(&name_clone, description.as_deref(), app_id).await
+                c.create_checkpoint(&name_clone, description.as_deref(), valid_from, color.as_deref(), app_id).await
             },
             &format!("Failed to create checkpoint '{}'", name),
         )

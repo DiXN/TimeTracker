@@ -99,9 +99,11 @@ impl Restable for TestClient {
         &self,
         name: &str,
         description: Option<&str>,
+        valid_from: Option<chrono::NaiveDateTime>,
+        color: Option<&str>,
         app_id: i32,
     ) -> Result<Value, Box<dyn Error>> {
-        self.client.create_checkpoint(name, description, app_id).await
+        self.client.create_checkpoint(name, description, valid_from, color, app_id).await
     }
 
     async fn set_checkpoint_active(

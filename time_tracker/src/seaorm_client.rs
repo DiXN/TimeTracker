@@ -464,9 +464,11 @@ impl Restable for SeaORMClient {
         &self,
         name: &str,
         description: Option<&str>,
+        valid_from: Option<chrono::NaiveDateTime>,
+        color: Option<&str>,
         app_id: i32,
     ) -> Result<Value, Box<dyn Error>> {
-        create_checkpoint(self, name, description, app_id).await
+        create_checkpoint(self, name, description, valid_from, color, app_id).await
     }
 
     async fn set_checkpoint_active(
