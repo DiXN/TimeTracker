@@ -99,6 +99,15 @@ fn get_active_window_niri() -> Result<(String, String), Box<dyn Std_Error>> {
         .ok_or("Could not determine active window".into())
 }
 
+fn command_line(process: &sysinfo::Process) -> String {
+    process
+        .cmd()
+        .iter()
+        .map(|arg| arg.to_string_lossy())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 pub fn ux_are_processes_running<'a>(
     processes: &'a [String],
     process_aliases: Option<&HashMap<String, Vec<String>>>,
@@ -112,24 +121,21 @@ pub fn ux_are_processes_running<'a>(
     }
 
     for process in sys.processes().values() {
-        let process_name = process.name().to_str().unwrap_or("");
-
-        for target_process in processes {
-            if target_process == process_name
-                && process.status() != ProcessStatus::Zombie
-            {
-                map.insert(target_process, true);
-            }
+        if process.thread_kind().is_some() || process.status() == ProcessStatus::Zombie {
+            continue;
         }
 
-        if let Some(aliases) = process_aliases {
-            for target_process in processes {
-                if let Some(alias_list) = aliases.get(target_process)
-                    && alias_list.contains(&process_name.to_string())
-                    && process.status() != ProcessStatus::Zombie
-                {
-                    map.insert(target_process, true);
-                }
+        let process_name = process.name().to_str().unwrap_or("");
+        let cmd = command_line(process);
+        let matches = |target: &str| target == process_name || cmd.contains(target);
+
+        for target_process in processes {
+            if matches(target_process)
+                || process_aliases
+                    .and_then(|aliases| aliases.get(target_process))
+                    .is_some_and(|alias_list| alias_list.iter().any(|a| matches(a)))
+            {
+                map.insert(target_process, true);
             }
         }
     }
@@ -145,9 +151,16 @@ pub fn ux_running_processes() -> Vec<serde_json::Value> {
         .iter()
         .filter(|(_, p)| p.thread_kind().is_none() && p.status() != ProcessStatus::Zombie)
         .map(|(pid, p)| {
+            let name = p
+                .cmd()
+                .first()
+                .and_then(|arg| arg.to_string_lossy().rsplit(['/', '\\']).next().map(str::to_owned))
+                .filter(|n| !n.is_empty())
+                .unwrap_or_else(|| p.name().to_string_lossy().into_owned());
+
             serde_json::json!({
                 "pid": pid.as_u32(),
-                "name": p.name().to_string_lossy(),
+                "name": name,
                 "path": p.exe().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default(),
             })
         })
