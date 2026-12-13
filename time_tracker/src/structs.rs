@@ -154,6 +154,8 @@ pub enum WebSocketCommand {
     DeleteProcess(String),
     #[serde(rename = "get_tracking_status")]
     GetTrackingStatus(String),
+    #[serde(rename = "tracking_command")]
+    TrackingCommand(String),
     #[serde(rename = "get_statistics")]
     GetStatistics(String),
     #[serde(rename = "get_session_counts")]
@@ -181,13 +183,11 @@ pub enum WebSocketCommand {
 
 impl WebSocketMessage {
     pub fn error(message: &str) -> Self {
-        let payload = format!(r#"{{"message": "{}"}}"#, message);
-        WebSocketMessage::Error(payload)
+        WebSocketMessage::Error(serde_json::json!({ "message": message }).to_string())
     }
 
     pub fn success(message: &str) -> Self {
-        let payload = format!(r#"{{"message": "{}"}}"#, message);
-        WebSocketMessage::Success(payload)
+        WebSocketMessage::Success(serde_json::json!({ "message": message }).to_string())
     }
 
     pub fn apps_list(apps_json: &str) -> Self {

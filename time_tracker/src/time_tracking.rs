@@ -18,8 +18,8 @@ use crate::restable::Restable;
 use crate::rpc::init_rpc;
 use crate::structs::TrackingStatus;
 use crate::websocket::{
-    broadcast_apps_update, broadcast_tracking_status_update, has_active_broadcaster,
-    init_web_socket,
+    broadcast_apps_update, broadcast_tracking_status_update, current_tracking_status,
+    has_active_broadcaster, init_web_socket,
 };
 use crate::{box_err, error::AddError};
 
@@ -93,16 +93,17 @@ where
 
             active! { tx_arc_clone.send((p.to_owned(), ReceiveTypes::Launches)).unwrap(); };
 
+            let start_time = chrono::Local::now()
+                .format("%Y-%m-%dT%H:%M:%S%.f")
+                .to_string();
+
             if has_active_broadcaster() {
-                let start_time = chrono::Local::now()
-                    .format("%Y-%m-%dT%H:%M:%S%.f")
-                    .to_string();
                 broadcast_tracking_status_update(TrackingStatus {
                     is_tracking: true,
-                    is_paused: false,
+                    is_paused: is_paused(),
                     current_app: Some(p.clone()),
                     current_session_duration: 0,
-                    session_start_time: Some(start_time),
+                    session_start_time: Some(start_time.clone()),
                     active_checkpoint_ids: vec![],
                 });
             }
@@ -130,10 +131,10 @@ where
                       if has_active_broadcaster() {
                           broadcast_tracking_status_update(TrackingStatus {
                               is_tracking: true,
-                              is_paused: false,
+                              is_paused: is_paused(),
                               current_app: Some(p.clone()),
                               current_session_duration: counter,
-                              session_start_time: Some(chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.f").to_string()),
+                              session_start_time: Some(start_time.clone()),
                               active_checkpoint_ids: vec![],
                           });
                       }
@@ -150,7 +151,7 @@ where
             if has_active_broadcaster() {
                 broadcast_tracking_status_update(TrackingStatus {
                     is_tracking: false,
-                    is_paused: false,
+                    is_paused: is_paused(),
                     current_app: None,
                     current_session_duration: 0,
                     session_start_time: None,
@@ -294,12 +295,23 @@ pub async fn delete_process<T: Restable + Clone>(
     Ok(())
 }
 
-pub fn pause() {
-    if !(*PAUSE.read().unwrap()) {
-        *PAUSE.write().unwrap() = true;
-        info!("\"time_tracker\" has been paused.");
-    } else {
-        *PAUSE.write().unwrap() = false;
-        info!("\"time_tracker\" has been resumed.");
+pub fn is_paused() -> bool {
+    *PAUSE.read().unwrap()
+}
+
+pub fn set_paused(paused: bool) {
+    *PAUSE.write().unwrap() = paused;
+    info!(
+        "\"time_tracker\" has been {}.",
+        if paused { "paused" } else { "resumed" }
+    );
+
+    if let Some(mut status) = current_tracking_status() {
+        status.is_paused = paused;
+        broadcast_tracking_status_update(status);
     }
+}
+
+pub fn pause() {
+    set_paused(!is_paused());
 }

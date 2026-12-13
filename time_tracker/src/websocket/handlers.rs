@@ -12,7 +12,7 @@ use crate::restable::Restable;
 use crate::structs::{
     App, AppStatistics, Checkpoint, SessionCount, Timeline, WebSocketCommand, WebSocketMessage,
 };
-use crate::time_tracking::{add_process, delete_process};
+use crate::time_tracking::{add_process, delete_process, set_paused};
 
 type HandlerResult = Result<String, Box<dyn std::error::Error>>;
 
@@ -81,6 +81,7 @@ impl MessageHandler {
             WebSocketCommand::GetTrackingStatus(payload) => {
                 Self::handle_get_tracking_status(state, &payload)
             }
+            WebSocketCommand::TrackingCommand(payload) => Self::handle_tracking_command(&payload),
             WebSocketCommand::GetSessionCounts(payload) => {
                 Self::handle_get_session_counts(state, &payload).await
             }
@@ -381,6 +382,22 @@ impl MessageHandler {
         let status_json =
             serde_json::to_string(&status).context("Failed to serialize tracking status")?;
         WebSocketMessage::tracking_status(&status_json)
+            .to_json()
+            .context("Failed to serialize response")
+            .map_err(Into::into)
+    }
+
+    fn handle_tracking_command(payload: &str) -> HandlerResult {
+        let params = Self::parse_payload(payload)?;
+        let action = Self::extract_string_param(&params, "action")?;
+
+        match action.as_str() {
+            "pause" | "stop" => set_paused(true),
+            "resume" | "start" => set_paused(false),
+            _ => return Err(anyhow!("Unknown tracking action '{}'", action).into()),
+        }
+
+        WebSocketMessage::success(&format!("Tracking {}", action))
             .to_json()
             .context("Failed to serialize response")
             .map_err(Into::into)

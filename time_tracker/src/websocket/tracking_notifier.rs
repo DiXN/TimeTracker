@@ -15,6 +15,7 @@ pub trait DataBroadcaster: Send + Sync {
     fn broadcast_apps_update(&self, apps: Vec<App>);
     fn broadcast_timeline_update(&self, timeline: Vec<Timeline>);
     fn broadcast_tracking_status(&self, status: TrackingStatus);
+    fn current_tracking_status(&self) -> Option<TrackingStatus>;
 }
 
 struct WebSocketNotifier<T: Restable> {
@@ -51,6 +52,12 @@ impl<T: Restable + Sync + Send> DataBroadcaster for WebSocketNotifier<T> {
 
     fn broadcast_tracking_status(&self, status: TrackingStatus) {
         self.with_state(|s| s.broadcast_tracking_status(status));
+    }
+
+    fn current_tracking_status(&self) -> Option<TrackingStatus> {
+        let mut status = None;
+        self.with_state(|s| status = Some(s.get_current_tracking_status()));
+        status
     }
 }
 
@@ -117,4 +124,8 @@ pub fn broadcast_tracking_status_update(status: TrackingStatus) {
     {
         broadcaster.broadcast_tracking_status(status);
     }
+}
+
+pub fn current_tracking_status() -> Option<TrackingStatus> {
+    BROADCASTER.read().ok()?.as_ref()?.current_tracking_status()
 }
