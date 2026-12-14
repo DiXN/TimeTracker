@@ -118,6 +118,23 @@ impl Restable for TestClient {
         self.client.delete_checkpoint(checkpoint_id).await
     }
 
+    async fn update_app(
+        &self,
+        app_id: i32,
+        update: &crate::structs::AppUpdate,
+    ) -> Result<Value, Box<dyn Error>> {
+        self.client.update_app(app_id, update).await
+    }
+
+    async fn set_timeline_duration(
+        &self,
+        app_id: i32,
+        date: chrono::NaiveDate,
+        duration: i32,
+    ) -> Result<Value, Box<dyn Error>> {
+        self.client.set_timeline_duration(app_id, date, duration).await
+    }
+
     async fn get_active_checkpoints(&self) -> Result<Value, Box<dyn Error>> {
         self.client.get_active_checkpoints().await
     }

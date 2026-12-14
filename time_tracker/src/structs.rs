@@ -2,6 +2,15 @@ use chrono::{NaiveDate, NaiveDateTime};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+#[derive(Debug, Default, Deserialize)]
+pub struct AppUpdate {
+    pub product_name: Option<String>,
+    pub duration: Option<i32>,
+    pub launches: Option<i32>,
+    pub longest_session: Option<i32>,
+    pub longest_session_on: Option<NaiveDate>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct App {
     pub id: i32,
@@ -160,6 +169,10 @@ pub enum WebSocketCommand {
     TrackingCommand(String),
     #[serde(rename = "get_running_processes")]
     GetRunningProcesses(String),
+    #[serde(rename = "update_app")]
+    UpdateApp(String),
+    #[serde(rename = "set_timeline_entry")]
+    SetTimelineEntry(String),
     #[serde(rename = "get_statistics")]
     GetStatistics(String),
     #[serde(rename = "get_session_counts")]

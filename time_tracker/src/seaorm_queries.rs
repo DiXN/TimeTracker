@@ -1,8 +1,8 @@
 use std::error::Error;
 
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter,
-    QueryOrder, QuerySelect,
+    ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, ModelTrait, PaginatorTrait,
+    QueryFilter, QueryOrder, QuerySelect, TransactionTrait,
 };
 use serde_json::Value;
 use log::{error, info};
@@ -15,6 +15,102 @@ pub fn model_to_json_with_context<T: serde::Serialize>(model: T, context: &str) 
         error!("Failed to serialize {}: {}", context, e);
         Value::Null
     })
+}
+
+pub async fn update_app(
+    client: &SeaORMClient,
+    app_id: i32,
+    update: &crate::structs::AppUpdate,
+) -> Result<Value, Box<dyn Error>> {
+    let app = apps::Entity::find_by_id(app_id)
+        .one(&*client.connection)
+        .await?
+        .ok_or_else(|| format!("App {} not found", app_id))?;
+
+    let mut active: apps::ActiveModel = app.into();
+    if let Some(product_name) = &update.product_name {
+        active.product_name = ActiveValue::Set(Some(product_name.clone()));
+    }
+    if let Some(duration) = update.duration {
+        active.duration = ActiveValue::Set(Some(duration.max(0)));
+    }
+    if let Some(launches) = update.launches {
+        active.launches = ActiveValue::Set(Some(launches.max(0)));
+    }
+    if let Some(longest_session) = update.longest_session {
+        active.longest_session = ActiveValue::Set(Some(longest_session.max(0)));
+    }
+    if let Some(longest_session_on) = update.longest_session_on {
+        active.longest_session_on = ActiveValue::Set(Some(longest_session_on));
+    }
+    active.update(&*client.connection).await?;
+    info!("App updated: {}", app_id);
+
+    Ok(serde_json::json!({"success": "App updated successfully"}))
+}
+
+pub async fn set_timeline_duration(
+    client: &SeaORMClient,
+    app_id: i32,
+    date: chrono::NaiveDate,
+    duration: i32,
+) -> Result<Value, Box<dyn Error>> {
+    let duration = duration.max(0);
+    let txn = client.connection.begin().await?;
+
+    let app = apps::Entity::find_by_id(app_id)
+        .one(&txn)
+        .await?
+        .ok_or_else(|| format!("App {} not found", app_id))?;
+
+    let entry = timeline::Entity::find()
+        .filter(timeline::Column::AppId.eq(app_id))
+        .filter(timeline::Column::Date.eq(date))
+        .one(&txn)
+        .await?;
+    let previous = entry.as_ref().and_then(|e| e.duration).unwrap_or(0);
+
+    match entry {
+        Some(entry) if duration == 0 => {
+            entry.delete(&txn).await?;
+        }
+        Some(entry) => {
+            let mut active: timeline::ActiveModel = entry.into();
+            active.duration = ActiveValue::Set(Some(duration));
+            active.update(&txn).await?;
+        }
+        None if duration > 0 => {
+            let next_id = timeline::Entity::find()
+                .select_only()
+                .column_as(timeline::Column::Id.max(), "max_id")
+                .into_tuple::<Option<i32>>()
+                .one(&txn)
+                .await?
+                .flatten()
+                .map_or(1, |id| id + 1);
+
+            timeline::Entity::insert(timeline::ActiveModel {
+                id: ActiveValue::Set(next_id),
+                date: ActiveValue::Set(date),
+                duration: ActiveValue::Set(Some(duration)),
+                app_id: ActiveValue::Set(app_id),
+                checkpoint_id: ActiveValue::Set(None),
+            })
+            .exec(&txn)
+            .await?;
+        }
+        None => {}
+    }
+
+    let total = (app.duration.unwrap_or(0) + duration - previous).max(0);
+    let mut app_active: apps::ActiveModel = app.into();
+    app_active.duration = ActiveValue::Set(Some(total));
+    app_active.update(&txn).await?;
+
+    txn.commit().await?;
+    info!("Timeline for app {} on {} set to {}", app_id, date, duration);
+
+    Ok(serde_json::json!({"success": "Timeline updated successfully"}))
 }
 
 // Checkpoint queries

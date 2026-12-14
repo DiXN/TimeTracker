@@ -479,6 +479,23 @@ impl Restable for SeaORMClient {
         set_checkpoint_active(self, checkpoint_id, is_active).await
     }
 
+    async fn update_app(
+        &self,
+        app_id: i32,
+        update: &crate::structs::AppUpdate,
+    ) -> Result<Value, Box<dyn Error>> {
+        crate::seaorm_queries::update_app(self, app_id, update).await
+    }
+
+    async fn set_timeline_duration(
+        &self,
+        app_id: i32,
+        date: chrono::NaiveDate,
+        duration: i32,
+    ) -> Result<Value, Box<dyn Error>> {
+        crate::seaorm_queries::set_timeline_duration(self, app_id, date, duration).await
+    }
+
     async fn delete_checkpoint(&self, checkpoint_id: i32) -> Result<Value, Box<dyn Error>> {
         delete_checkpoint(self, checkpoint_id).await
     }

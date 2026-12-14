@@ -84,6 +84,10 @@ impl MessageHandler {
             }
             WebSocketCommand::TrackingCommand(payload) => Self::handle_tracking_command(&payload),
             WebSocketCommand::GetRunningProcesses(_) => Self::handle_get_running_processes(),
+            WebSocketCommand::UpdateApp(payload) => Self::handle_update_app(state, &payload).await,
+            WebSocketCommand::SetTimelineEntry(payload) => {
+                Self::handle_set_timeline_entry(state, &payload).await
+            }
             WebSocketCommand::GetSessionCounts(payload) => {
                 Self::handle_get_session_counts(state, &payload).await
             }
@@ -545,6 +549,59 @@ impl MessageHandler {
         .to_json()
         .context("Failed to serialize response")
         .map_err(Into::into)
+    }
+
+    async fn handle_update_app<T>(
+        state: &Arc<RwLock<ServerState<T>>>,
+        payload: &str,
+    ) -> HandlerResult
+    where
+        T: Restable + Clone + Sync + Send,
+    {
+        let client_arc = Self::acquire_client_lock(state)?;
+        let params = Self::parse_payload(payload)?;
+        let app_id = Self::extract_i32_param(&params, "app_id")?;
+        let update: crate::structs::AppUpdate =
+            serde_json::from_str(payload).context("Invalid app update")?;
+
+        Self::call_db_method(
+            client_arc,
+            |c| async move { c.update_app(app_id, &update).await },
+            &format!("Failed to update app {}", app_id),
+        )
+        .await?;
+
+        WebSocketMessage::success(&format!("Successfully updated app {}", app_id))
+            .to_json()
+            .context("Failed to serialize response")
+            .map_err(Into::into)
+    }
+
+    async fn handle_set_timeline_entry<T>(
+        state: &Arc<RwLock<ServerState<T>>>,
+        payload: &str,
+    ) -> HandlerResult
+    where
+        T: Restable + Clone + Sync + Send,
+    {
+        let client_arc = Self::acquire_client_lock(state)?;
+        let params = Self::parse_payload(payload)?;
+        let app_id = Self::extract_i32_param(&params, "app_id")?;
+        let duration = Self::extract_i32_param(&params, "duration")?;
+        let date = chrono::NaiveDate::parse_from_str(&Self::extract_string_param(&params, "date")?, "%Y-%m-%d")
+            .context("Invalid date, expected YYYY-MM-DD")?;
+
+        Self::call_db_method(
+            client_arc,
+            |c| async move { c.set_timeline_duration(app_id, date, duration).await },
+            &format!("Failed to update timeline for app {}", app_id),
+        )
+        .await?;
+
+        WebSocketMessage::success(&format!("Successfully updated timeline for app {}", app_id))
+            .to_json()
+            .context("Failed to serialize response")
+            .map_err(Into::into)
     }
 
     async fn handle_delete_checkpoint<T>(
